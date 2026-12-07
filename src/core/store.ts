@@ -19,6 +19,14 @@ export interface UI {
   toast: { id: number; msg: string } | null;
 }
 
+/** Lets a live room take over undo/redo (per-user undo instead of snapshot undo). */
+export interface UndoHook {
+  undo(): void;
+  redo(): void;
+  canUndo(): boolean;
+  canRedo(): boolean;
+}
+
 const savedTheme = (): Theme => {
   try {
     const t = localStorage.getItem('synapse.theme');
@@ -54,6 +62,7 @@ class Store {
     timeline: false,
     toast: null,
   };
+  undoHook: UndoHook | null = null;
   private ls = new Set<() => void>();
 
   subscribe = (l: () => void) => {
@@ -63,6 +72,49 @@ class Store {
 
   private emit() {
     for (const l of this.ls) l();
+  }
+
+  notify() {
+    this.emit();
+  }
+
+  get canUndo() {
+    return this.undoHook ? this.dirty || this.undoHook.canUndo() : this.cursor > 0 || this.dirty;
+  }
+
+  get canRedo() {
+    return this.undoHook ? this.undoHook.canRedo() : this.cursor < this.history.length - 1;
+  }
+
+  /** True when the time machine is showing the past rather than the live board. */
+  get pastView() {
+    return this.cursor < this.history.length - 1;
+  }
+
+  /**
+   * Merge a change that came from somewhere else (a collaborator, or per-user
+   * undo) into the newest snapshot. `asStep` records it as its own frame in
+   * the time machine. If you are looking at the past, the present is updated
+   * underneath you and you see it when you return.
+   */
+  external(fn: (d: Doc) => Doc, asStep = false) {
+    const last = this.history.length - 1;
+    const live = this.cursor === last;
+    const base = this.history[last];
+    const next = fn(base);
+    this.history = this.history.slice();
+    if (asStep && next !== base) {
+      this.history.push(next);
+      const shifted = this.history.length > 500;
+      if (shifted) this.history.shift();
+      if (live) this.cursor = this.history.length - 1;
+      else if (shifted) this.cursor = Math.max(0, this.cursor - 1);
+    } else this.history[last] = next;
+    if (live) this.doc = this.doc === base ? next : fn(this.doc);
+    const ed = this.ui.editing;
+    if (ed && !this.doc.nodes[ed]) this.ui = { ...this.ui, editing: null };
+    this.prune();
+    this.emit();
   }
 
   get dirty() {
@@ -115,6 +167,11 @@ class Store {
   }
 
   undo() {
+    if (this.undoHook) {
+      if (this.dirty) this.revert();
+      else this.undoHook.undo();
+      return;
+    }
     if (this.dirty) this.doc = this.history[this.cursor];
     else if (this.cursor > 0) this.doc = this.history[--this.cursor];
     else return;
@@ -124,6 +181,7 @@ class Store {
   }
 
   redo() {
+    if (this.undoHook) return this.undoHook.redo();
     if (this.cursor >= this.history.length - 1) return;
     this.doc = this.history[++this.cursor];
     this.prune();

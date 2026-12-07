@@ -3,8 +3,8 @@
 **An infinite canvas for mind maps and diagrams. Everything on it moves on springs.**
 
 React + TypeScript + Vite. No canvas library, no state library, no UI kit: the renderer, physics,
-layout, ink, hit testing, camera and share links are all written for this project, and React is the
-only runtime dependency.
+layout, ink, hit testing, camera and share links are all written for this project. Live rooms add
+Yjs and a small Cloudflare Worker.
 
 ---
 
@@ -13,6 +13,7 @@ only runtime dependency.
 | | |
 |---|---|
 | **Everything is a spring** | The document stores only *target* positions. Every node's on-screen position, size and presence chases that target with a damped spring, every frame. Because of that, layout changes, undo/redo, collapsing, re-parenting and time travel all animate with no animation code of their own. |
+| **Live rooms** | Press *Go live* and the board becomes a room; the invite link lets anyone edit with you. You see each other's cursors with names, selections, who is typing, and laser pointers. Click an avatar to *follow* that person's view. Undo only undoes your own changes, never a teammate's. Rooms keep working offline and catch up when you reconnect. |
 | **Time machine** | History is an array of immutable snapshots that share structure. Open the clock and scrub through every change, or press ▶ to replay the board being built. The demo board ships with its own construction history. |
 | **The board lives in the URL** | *Share* serializes the board, compresses it with the browser's native `CompressionStream('deflate-raw')`, base64url-encodes it and puts it in the URL fragment. Fragments never reach a server, so there's no backend, no account and no tracking. The demo board fits in about 2 KB. |
 | **Smooth zoom that travels like a camera** | Long jumps (palette "jump to", fit, minimap) use van Wijk & Nuij's *smooth and efficient zooming and panning*: zoom out, travel, zoom in. Wheel zoom is damped and anchored to the cursor, and panning has momentum. |
@@ -40,9 +41,19 @@ src/
     renderer.ts    rAF loop, per-node springs, Canvas2D drawing, minimap, PNG export
     gestures.ts    pointer/wheel/touch state machine, snapping, pinch
     hit.ts         hit testing for shapes, handles, ink and connectors
-  ui/            React chrome (toolbar, inspector, palette, time machine, …)
+  collab/
+    room.ts        Yjs binding, presence, follow mode, per-user undo
+  ui/            React chrome (toolbar, inspector, palette, time machine, rooms, …)
   actions.ts     every command, shared by keyboard, menus and palette
 ```
+
+**Live rooms.** The board stays an immutable value; a Y.Doc mirrors it as three maps (`nodes`,
+`links`, `strokes`, id → record, last writer wins per record). Outgoing, each store change is diffed
+against what Yjs already has by object identity, which structural sharing makes cheap. Incoming
+changes are patched into the store reusing the same objects, so nothing echoes back. Positions still
+travel through the springs, so a teammate's drag looks as smooth on your screen as on theirs.
+`server/` is a Cloudflare Worker with one Durable Object per room (y-partyserver), which stores the
+document in chunks. y-indexeddb keeps a copy in the browser for offline use.
 
 **Three-layer state.** The *document* is an immutable value: an undo step is one snapshot.
 *Interaction* state (hover, drag, guides, drafts) is a mutable object that the renderer reads each
@@ -55,6 +66,25 @@ React renders only the chrome around the canvas. Inside the canvas, nothing goes
 npm install
 npm run dev
 ```
+
+### Live rooms locally
+
+```bash
+npm run sync:dev     # sync server on localhost:8787 (Wrangler)
+npm run dev          # .env.development points the app at it
+```
+
+### Deploy the sync server
+
+```bash
+npx wrangler login
+npm run sync:deploy
+```
+
+Wrangler prints the worker's address, such as `synapse-sync.<you>.workers.dev`. Add it as a
+repository variable named `SYNC_HOST` (**Settings → Secrets and variables → Actions → Variables**)
+so the Pages build uses it. To allow another site origin, edit `ALLOWED_ORIGINS` in
+`server/wrangler.jsonc`. Anyone with a room link can edit that room. There are no accounts yet.
 
 ## Deploy to GitHub Pages
 

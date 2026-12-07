@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # host of the live-room sync server (Cloudflare Worker), set under Settings → Variables
+          VITE_SYNC_HOST: ${{ vars.SYNC_HOST }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

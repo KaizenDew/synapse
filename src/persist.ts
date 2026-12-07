@@ -5,6 +5,7 @@ import { decodeDoc } from './core/share';
 import { demoFrames } from './core/outline';
 import type { Doc } from './core/types';
 import { fitAll } from './actions';
+import { inviteUrl, joinRoom, leaveRoom, newRoomId, room, SYNC_HOST, validRoomId } from './collab/room';
 
 const KEY = 'synapse.board.v1';
 const BACKUP = 'synapse.backup.v1';
@@ -22,6 +23,7 @@ function readLocal(): Doc[] | null {
 }
 
 function save() {
+  if (room.id) return; // a live room lives on the server; your own board stays untouched
   const start = Math.max(0, store.cursor - 40);
   const frames = store.history.slice(start, store.cursor + 1);
   frames[frames.length - 1] = store.doc;
@@ -62,11 +64,21 @@ export async function boot() {
     }
     history.replaceState(null, '', location.pathname + location.search);
   }
-  if (!shared) {
-    const local = readLocal();
-    store.reset(local ? local.map(remeasureAll) : demoFrames());
+  const rid = roomFromHash();
+  if (!shared && rid) {
+    store.reset(readLocal()?.map(remeasureAll) ?? demoFrames());
+    await enterRoom(rid);
+  } else {
+    if (!shared) {
+      const local = readLocal();
+      store.reset(local ? local.map(remeasureAll) : demoFrames());
+    }
+    requestAnimationFrame(() => fitAll(true));
   }
-  requestAnimationFrame(() => fitAll(true));
+  window.addEventListener('hashchange', () => {
+    const id = roomFromHash();
+    if (id && id !== room.id) enterRoom(id);
+  });
 
   let last = store.doc;
   let t = 0;
@@ -99,3 +111,70 @@ export function restoreBackup() {
     store.toast('Backup could not be read');
   }
 }
+
+/* ------------------------------------------------------------------ live rooms */
+
+function roomFromHash() {
+  const m = /^#room=([^&]+)/.exec(location.hash);
+  return m && validRoomId(m[1]) ? m[1] : null;
+}
+
+const frame = () => requestAnimationFrame(() => fitAll(true));
+
+async function enterRoom(id: string, seed?: Doc) {
+  await joinRoom(id, { seed, onBoard: frame });
+  if (room.status === 'noserver') store.toast('This build has no sync server configured, so the room only lives in this browser');
+}
+
+/** Turn the current board into a live room and copy the invite link. */
+export async function startRoom() {
+  if (room.id) return copyInvite();
+  if (!SYNC_HOST) return store.toast('Live rooms need a sync server (set VITE_SYNC_HOST at build time)');
+  save();
+  const id = newRoomId();
+  history.replaceState(null, '', `${location.pathname}${location.search}#room=${id}`);
+  await joinRoom(id, { seed: store.doc });
+  await copyInvite('Live room is open ✦ invite link copied');
+}
+
+export async function copyInvite(msg = 'Invite link copied, anyone with it can edit') {
+  const url = inviteUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    store.toast(msg);
+  } catch {
+    try {
+      window.prompt('Copy this invite link:', url);
+    } catch {
+      store.toast(`Invite link: ${url}`);
+    }
+  }
+}
+
+/** Leave the room and go back to your own board (a copy of the room is kept in your browser for offline use). */
+export function leaveToSolo() {
+  if (!room.id) return;
+  leaveRoom();
+  history.replaceState(null, '', location.pathname + location.search);
+  const local = readLocal();
+  store.reset(local ? local.map(remeasureAll) : demoFrames());
+  frame();
+  store.toast('You left the room · back on your own board');
+}
+
+/** Make a private copy of the room's board as your own board. */
+export function keepCopy() {
+  const doc = store.doc;
+  leaveRoom();
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const prev = localStorage.getItem(KEY);
+    if (prev) localStorage.setItem(BACKUP, prev);
+  } catch {
+    /* ignore */
+  }
+  store.reset([doc]);
+  save();
+  store.toast('Saved a private copy as your board (the old one was backed up)');
+}
+

@@ -8,7 +8,8 @@
 import { store } from '../core/store';
 import { camera } from '../core/camera';
 import { THEME, hue, mix, rgba, type Palette } from '../core/colors';
-import { fontOf, placeholder, spec, wrap } from '../core/text';
+import { FONT, fontOf, placeholder, spec, wrap } from '../core/text';
+import { room, tickPeers } from '../collab/room';
 import { depthMap, docBounds, hiddenSet, kids, kidsMap, rootOf, strokeBox, descendants } from '../core/doc';
 import { pathOf, strokePath } from '../core/freehand';
 import type { CNode, Theme } from '../core/types';
@@ -105,6 +106,7 @@ export class Renderer {
     this.last = now;
     this.time += dt;
     camera.update(dt);
+    tickPeers(dt);
     this.step(dt);
     this.drawScene(this.ctx, { x: camera.x, y: camera.y, z: camera.z, w: this.w, h: this.h, dpr: this.dpr }, true);
     if (this.mini) this.drawMini();
@@ -820,6 +822,84 @@ export class Renderer {
     while (ix.eraser.length && now - ix.eraser[0].t > 260) ix.eraser.shift();
     trail(ix.laser, 700, T.laser, 7, true);
     trail(ix.eraser, 260, theme === 'dark' ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.35)', 14, false);
+
+    // collaborators: their selections, laser pointers and cursors
+    if (!room.peers.size) return;
+    for (const p of room.peers.values()) {
+      const col = hue(p.color, theme);
+      ctx.strokeStyle = col;
+      for (const id of p.sel) {
+        const a = this.anims.get(id);
+        if (!a || a.hidden) continue;
+        const editing = p.editing === id;
+        const pad = (editing ? 10 : 8) * u;
+        const s = Math.max(0.001, a.a);
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.scale(s, s);
+        if (a.n.kind === 'sticky') ctx.rotate(tilt(id));
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = (editing ? 2.2 : 1.6) * u;
+        if (editing) {
+          ctx.setLineDash([7 * u, 5 * u]);
+          ctx.lineDashOffset = -now * 0.02 * u;
+        }
+        ctx.beginPath();
+        ctx.roundRect(-a.w / 2 - pad, -a.h / 2 - pad, a.w + pad * 2, a.h + pad * 2, a.n.kind === 'topic' ? Math.min(a.h / 2 + pad, 20) : 12 * u);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // a small flag with their name on the first thing they hold
+        if (id === p.sel[0]) {
+          ctx.scale(u / s, u / s);
+          const label = editing ? `${p.name} · typing` : p.name;
+          ctx.font = `600 11px ${FONT}`;
+          const tw = ctx.measureText(label).width;
+          const fx = (-a.w / 2 - pad) * (s / u);
+          const fy = (-a.h / 2 - pad) * (s / u) - 20;
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.roundRect(fx, fy, tw + 14, 18, [9, 9, 9, 2]);
+          ctx.fill();
+          ctx.fillStyle = theme === 'dark' ? '#0b0c10' : '#fff';
+          ctx.fillText(label, fx + 7, fy + 13);
+        }
+        ctx.restore();
+      }
+      trail(p.laser, 700, col, 7, true);
+    }
+    for (const p of room.peers.values()) {
+      if (p.a < 0.02) continue;
+      const col = hue(p.color, theme);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(u, u);
+      ctx.globalAlpha = Math.min(1, p.a);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 17);
+      ctx.lineTo(4.8, 12.8);
+      ctx.lineTo(8, 20);
+      ctx.lineTo(11, 18.7);
+      ctx.lineTo(7.9, 11.7);
+      ctx.lineTo(14, 11.5);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.strokeStyle = theme === 'dark' ? '#07080d' : '#fff';
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.fill();
+      ctx.font = `600 12px ${FONT}`;
+      const tw = ctx.measureText(p.name).width;
+      ctx.beginPath();
+      ctx.roundRect(13, 19, tw + 16, 22, [4, 11, 11, 11]);
+      ctx.fill();
+      ctx.fillStyle = theme === 'dark' ? '#0b0c10' : '#fff';
+      ctx.fillText(p.name, 21, 34.5);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
 
   /* ------------------------------------------------------------ minimap */

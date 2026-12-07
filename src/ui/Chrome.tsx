@@ -8,6 +8,7 @@ import { ix } from '../canvas/interaction';
 import * as A from '../actions';
 import { restoreBackup } from '../persist';
 import { Icon } from './Icon';
+import { RoomBar, useBoardWhere } from './Room';
 
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[][] = [
   [
@@ -100,6 +101,7 @@ export function TopBar() {
   const count = useStore((s) => Object.keys(s.doc.nodes).length);
   const theme = useStore((s) => s.ui.theme);
   const timeline = useStore((s) => s.ui.timeline);
+  const where = useBoardWhere();
   const [menu, setMenu] = useState(false);
 
   useEffect(() => {
@@ -131,7 +133,7 @@ export function TopBar() {
         <div className="brand-text">
           <b>Synapse</b>
           <span>
-            {count} {count === 1 ? 'node' : 'nodes'} · saved locally
+            {count} {count === 1 ? 'node' : 'nodes'} · {where}
           </span>
         </div>
       </div>
@@ -168,7 +170,8 @@ export function TopBar() {
             </div>
           )}
         </div>
-        <button className="share-btn" onClick={A.shareLink}>
+        <RoomBar />
+        <button className="share-btn" onClick={A.shareLink} data-tip="Copy a snapshot link (the board lives in the URL)">
           <Icon name="link2" size={16} />
           <span>Share</span>
         </button>
@@ -192,8 +195,8 @@ export function Logo({ size = 30 }: { size?: number }) {
 
 export function ZoomBar() {
   const label = useRef<HTMLButtonElement>(null);
-  const canUndo = useStore((s) => s.cursor > 0 || s.dirty);
-  const canRedo = useStore((s) => s.cursor < s.history.length - 1);
+  const canUndo = useStore((s) => s.canUndo);
+  const canRedo = useStore((s) => s.canRedo);
   useEffect(() => {
     let raf = 0;
     let last = '';

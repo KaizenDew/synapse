@@ -1,3 +1,4 @@
+import { room, stopFollow } from './collab/room';
 import { store } from './core/store';
 import type { Tool } from './core/types';
 import * as A from './actions';
@@ -89,6 +90,7 @@ export function onKeyDown(e: KeyboardEvent) {
 
   switch (k) {
     case 'Escape':
+      if (room.following !== null) return stopFollow();
       if (sel.length) store.select([]);
       else store.setUI({ tool: 'select', timeline: false });
       return;

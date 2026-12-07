@@ -7,6 +7,7 @@ import * as A from '../actions';
 import { ix } from './interaction';
 import { hitTest } from './hit';
 import { R } from './renderer';
+import { stopFollow } from '../collab/room';
 
 type Pt = { x: number; y: number };
 type G =
@@ -79,7 +80,10 @@ export class Gestures {
 
   private prevent = (e: Event) => e.preventDefault();
   private leave = () => {
-    if (!this.g) ix.hover = null;
+    if (!this.g) {
+      ix.hover = null;
+      ix.pointer = null;
+    }
   };
 
   private sp(e: { clientX: number; clientY: number }): Pt {
@@ -94,6 +98,7 @@ export class Gestures {
   /* ------------------------------------------------------------ down */
 
   private down = (e: PointerEvent) => {
+    stopFollow();
     const s = this.sp(e);
     this.el.setPointerCapture(e.pointerId);
     this.pts.set(e.pointerId, s);
@@ -605,6 +610,7 @@ export class Gestures {
 
   private wheel = (e: WheelEvent) => {
     e.preventDefault();
+    stopFollow();
     const s = this.sp(e);
     let dx = e.deltaX,
       dy = e.deltaY;

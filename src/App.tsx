@@ -8,6 +8,7 @@ import { Help, Palette, Timeline } from './ui/Overlays';
 import { isTyping, onKeyDown, onKeyUp } from './keys';
 import { pasteText } from './actions';
 import { boot } from './persist';
+import { FollowFrame } from './ui/Room';
 
 export default function App() {
   const theme = useStore((s) => s.ui.theme);
@@ -52,6 +53,7 @@ export default function App() {
   return (
     <div className={'app tool-' + tool}>
       <CanvasView />
+      <FollowFrame />
       <TextEditor />
       <Inspector />
       <TopBar />

@@ -923,6 +923,300 @@ kbd {
   }
 }
 
+
+/* ───────────────────────────── live rooms ───────────────────────────── */
+.live-btn {
+  height: 42px;
+  padding: 0 15px 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  transition: transform 0.3s var(--spring), border-color 0.2s;
+}
+.live-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--line2);
+}
+.live-btn:active {
+  transform: scale(0.95);
+}
+.live-orb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5d73;
+  box-shadow: 0 0 0 0 rgba(255, 93, 115, 0.6);
+  animation: orb 2.2s ease-out infinite;
+}
+@keyframes orb {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 93, 115, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(255, 93, 115, 0);
+  }
+}
+.room {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 6px;
+  animation: pop 0.45s var(--spring);
+}
+.room-status {
+  width: 22px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+  display: inline-block;
+}
+.s-live .dot {
+  background: #4fe08a;
+  box-shadow: 0 0 10px #4fe08a;
+  animation: breathe 2.6s ease-in-out infinite;
+}
+.s-connecting .dot {
+  background: #ffc24b;
+  animation: blink 0.9s ease-in-out infinite alternate;
+}
+.s-noserver .dot {
+  background: #ffc24b;
+}
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 2px #4fe08a;
+  }
+}
+@keyframes blink {
+  to {
+    opacity: 0.3;
+  }
+}
+.stack {
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 2px;
+}
+.avatar {
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #0b0c10;
+  background: var(--c, var(--line2));
+  box-shadow: 0 0 0 2px var(--panel-solid);
+  transition: transform 0.35s var(--spring), box-shadow 0.25s;
+  animation: pop 0.45s var(--spring) both;
+}
+.stack .avatar + .avatar {
+  margin-left: -7px;
+}
+.stack .avatar:hover {
+  transform: translateY(-2px) scale(1.08);
+  z-index: 1;
+}
+.avatar.ring {
+  box-shadow: 0 0 0 2px var(--panel-solid), 0 0 0 3.5px var(--c);
+}
+.avatar.more {
+  background: var(--hover);
+  color: var(--dim);
+}
+:root[data-theme='light'] .avatar:not(.more) {
+  color: #fff;
+}
+.invite {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  transition: background 0.2s, color 0.2s;
+}
+.invite:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.room-menu {
+  min-width: 290px;
+  padding: 8px;
+}
+.rm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 10px;
+}
+.rm-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rm-id {
+  font-size: 11px;
+  color: var(--faint);
+}
+.rm-me {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--hover);
+}
+.rm-me-edit {
+  flex: 1;
+  min-width: 0;
+}
+.rm-me-edit input {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--line2);
+  padding: 2px 0 4px;
+  outline: none;
+}
+.rm-me-edit input:focus {
+  border-bottom-color: var(--accent);
+}
+.rm-colors {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+.rm-colors .sw {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transition: transform 0.3s var(--spring);
+}
+.rm-colors .sw:hover {
+  transform: scale(1.2);
+}
+.rm-colors .sw.on {
+  box-shadow: 0 0 0 2px var(--panel-solid), 0 0 0 3.5px var(--text);
+}
+.rm-people {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+}
+.person span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--faint);
+  font-family: var(--mono);
+}
+.person svg {
+  color: var(--faint);
+}
+.person:hover,
+.person.on {
+  background: var(--hover);
+}
+.person.on em,
+.person.on svg {
+  color: var(--accent);
+}
+.rm-empty {
+  margin: 10px 8px 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.menu-item.danger:hover {
+  color: var(--danger);
+}
+.follow-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--c);
+  animation: fade 0.3s both;
+  z-index: 5;
+}
+.follow-frame button {
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px 6px;
+  border-radius: 0 0 11px 11px;
+  background: var(--c);
+  color: #0b0c10;
+  font-size: 13px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+:root[data-theme='light'] .follow-frame button {
+  color: #fff;
+}
+.follow-frame kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.16);
+}
+.tl-restore {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  white-space: nowrap;
+  animation: pop 0.35s var(--spring);
+}
+
 /* ───────────────────────────── responsive ───────────────────────────── */
 @media (max-width: 1240px) {
   .brand-text {
@@ -985,8 +1279,14 @@ kbd {
   }
 }
 @media (max-width: 520px) {
-  .share-btn span {
+  .share-btn span,
+  .live-btn span:last-child,
+  .invite span,
+  .stack .avatar:nth-child(n + 3) {
     display: none;
+  }
+  .live-btn {
+    padding: 0 15px;
   }
   .share-btn {
     padding: 0 13px;

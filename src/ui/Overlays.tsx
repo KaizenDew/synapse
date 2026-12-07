@@ -1,3 +1,4 @@
+import { useRoom } from '../collab/room';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { store, useStore } from '../core/store';
 import * as A from '../actions';
@@ -222,6 +223,7 @@ export function Timeline() {
   const open = useStore((s) => s.ui.timeline);
   const len = useStore((s) => s.history.length);
   const cur = useStore((s) => s.cursor);
+  const live = useRoom((r) => !!r.id);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
@@ -266,6 +268,23 @@ export function Timeline() {
         <i>/</i>
         {String(len).padStart(2, '0')}
       </span>
+      {live && cur < len - 1 && (
+        <button
+          className="tl-restore"
+          onClick={() => {
+            const d = store.history[store.cursor];
+            setPlaying(false);
+            store.travel(store.history.length - 1);
+            store.set(d);
+            store.setUI({ timeline: false });
+            store.toast('Restored that version for everyone · undo brings it back');
+          }}
+          data-tip="Make this the live board for everyone"
+        >
+          <Icon name="restore" size={15} />
+          <span>Restore</span>
+        </button>
+      )}
       <button className="ib" onClick={() => store.setUI({ timeline: false })} aria-label="Close time machine">
         <Icon name="x" size={15} />
       </button>

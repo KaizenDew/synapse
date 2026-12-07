@@ -38,6 +38,10 @@ const P: Record<string, string> = {
   search: 'M11 11m-6.5 0a6.5 6.5 0 1013 0 6.5 6.5 0 10-13 0 M20 20l-4.4-4.4',
   split: 'M6 4v6a4 4 0 004 4h8 M15 11l3 3-3 3 M6 20v-4',
   history: 'M3.5 12a8.5 8.5 0 102.5-6 M3.5 4v4h4 M12 8v4l2.5 1.5',
+  users: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z M2.5 20a6.5 6.5 0 0113 0 M16 4.3a3.5 3.5 0 010 6.4 M18 14.2a6.5 6.5 0 013.5 5.8',
+  logout: 'M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4 M10 16l-4-4 4-4 M6 12h10',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 15a3 3 0 100-6 3 3 0 000 6z',
+  restore: 'M4 12a8 8 0 108-8 M4 4v5h5 M12 8v4l3 2',
 };
 
 export function Icon({ name, size = 18, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {

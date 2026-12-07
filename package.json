@@ -3,17 +3,23 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Synapse — an infinite canvas for diagrams and mind maps. Zero runtime dependencies beyond React.",
+  "description": "Synapse: an infinite canvas for diagrams and mind maps, with live multiplayer rooms.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "deploy": "npm run build && gh-pages -d dist"
+    "deploy": "npm run build && gh-pages -d dist",
+    "sync:dev": "npx -y wrangler@4 dev --config server/wrangler.jsonc --port 8787",
+    "sync:deploy": "npx -y wrangler@4 deploy --config server/wrangler.jsonc"
   },
   "dependencies": {
+    "partyserver": "^0.5.10",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "y-indexeddb": "^9.0.12",
+    "y-partyserver": "^2.2.0",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

@@ -1,0 +1,14 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "synapse-sync",
+  "main": "index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "SynapseRoom", "class_name": "SynapseRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SynapseRoom"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://kaizendew.github.io"
+  }
+}
