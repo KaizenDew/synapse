@@ -1,0 +1,26 @@
+{
+  "name": "synapse-canvas",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Synapse — an infinite canvas for diagrams and mind maps. Zero runtime dependencies beyond React.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run build && gh-pages -d dist"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "gh-pages": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
