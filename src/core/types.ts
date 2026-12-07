@@ -19,6 +19,19 @@ export interface CNode {
   collapsed?: boolean;
   /** Root-only: how its children are arranged. */
   layout?: 'balanced' | 'right';
+  /** Topics only: makes the topic a task (shown on the board and timeline). */
+  task?: Task;
+}
+
+export type Status = 'todo' | 'doing' | 'done';
+
+export interface Task {
+  status: Status;
+  /** Display name of the person it is assigned to. */
+  owner?: string;
+  /** Local calendar dates, YYYY-MM-DD. */
+  start?: string;
+  due?: string;
 }
 
 /** A free connector (arrow) between any two nodes. */

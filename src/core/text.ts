@@ -25,6 +25,9 @@ export function spec(kind: Kind, depth: number): Spec {
 
 export const fontOf = (s: Spec) => `${s.weight} ${s.size}px ${FONT}`;
 
+/** Room a task's checkbox takes at the start of a topic. */
+export const checkW = (s: Spec) => Math.round(s.size * 1.1 + 8);
+
 let mctx: CanvasRenderingContext2D | null = null;
 const ctx = () => (mctx ??= document.createElement('canvas').getContext('2d')!);
 
@@ -94,7 +97,7 @@ export function measure(n: CNode, depth: number): { w: number; h: number } {
   const lines = wrap(n.text || placeholder(n.kind, depth), f, s.max);
   let w = 0;
   for (const l of lines) w = Math.max(w, textWidth(l, f));
-  w = Math.ceil(w + s.px * 2);
+  w = Math.ceil(w + s.px * 2 + (n.kind === 'topic' && n.task ? checkW(s) : 0));
   const h = Math.ceil(lines.length * s.size * s.lh + s.py * 2);
   const minW = n.kind === 'topic' ? (depth === 0 ? 150 : 56) : 24;
   return { w: Math.max(w, minW), h };

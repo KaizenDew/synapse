@@ -1,5 +1,7 @@
 import type { CNode, Doc, Stroke } from './types';
 import { docBounds, emptyDoc, kids, layoutTree, sized, uid, withNode } from './doc';
+import { addDays, setTask, today } from './tasks';
+import type { Task } from './types';
 
 export interface ONode {
   text: string;
@@ -142,5 +144,34 @@ export function demoFrames(): Doc[] {
   link(r.id, dm.id, 2);
   link(dm.id, el.id, 0);
   link(sticky.id, rid, 3);
+
+  // a small plan whose topics are tasks: open the Board or Timeline to see it from other angles
+  const PLAN = `# Launch plan
+- Research
+  - Interview 5 users
+  - Competitor teardown
+- Build
+  - Canvas engine
+  - Live rooms
+  - Polish the details
+- Ship
+  - Write the README
+  - Deploy to Pages`;
+  const [pd, pid] = insertOutline(d, parseOutline(PLAN), 0, fy + 420);
+  push(pd);
+  const t0 = today();
+  const plan: Record<string, Task> = {
+    'Interview 5 users': { status: 'done', owner: 'Ada', start: addDays(t0, -9), due: addDays(t0, -5) },
+    'Competitor teardown': { status: 'done', owner: 'Kai', start: addDays(t0, -7), due: addDays(t0, -4) },
+    'Canvas engine': { status: 'doing', owner: 'Noor', start: addDays(t0, -4), due: addDays(t0, 3) },
+    'Live rooms': { status: 'doing', owner: 'Kai', start: addDays(t0, -1), due: addDays(t0, 6) },
+    'Polish the details': { status: 'todo', start: addDays(t0, 5), due: addDays(t0, 9) },
+    'Write the README': { status: 'todo', owner: 'Ada', due: addDays(t0, 10) },
+    'Deploy to Pages': { status: 'todo', owner: 'Noor', start: addDays(t0, 11), due: addDays(t0, 12) },
+  };
+  let td = d;
+  for (const n of Object.values(td.nodes)) if (plan[n.text]) td = setTask(td, n.id, plan[n.text]);
+  void pid;
+  push(td);
   return frames;
 }

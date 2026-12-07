@@ -2,7 +2,10 @@ import { useSyncExternalStore } from 'react';
 import type { Doc, Theme, Tool } from './types';
 import { emptyDoc } from './doc';
 
+export type View = 'map' | 'board' | 'timeline';
+
 export interface UI {
+  view: View;
   tool: Tool;
   selection: string[];
   editing: string | null;
@@ -49,6 +52,7 @@ class Store {
   /** Bumped when a whole new board is loaded (lets the renderer replay its intro). */
   epoch = 0;
   ui: UI = {
+    view: 'map',
     tool: 'select',
     selection: [],
     editing: null,

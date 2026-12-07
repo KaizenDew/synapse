@@ -14,6 +14,7 @@ Yjs and a small Cloudflare Worker.
 |---|---|
 | **Everything is a spring** | The document stores only *target* positions. Every node's on-screen position, size and presence chases that target with a damped spring, every frame. Because of that, layout changes, undo/redo, collapsing, re-parenting and time travel all animate with no animation code of their own. |
 | **Live rooms** | Press *Go live* and the board becomes a room; the invite link lets anyone edit with you. You see each other's cursors with names, selections, who is typing, and laser pointers. Click an avatar to *follow* that person's view. Undo only undoes your own changes, never a teammate's. Rooms keep working offline and catch up when you reconnect. |
+| **Plan it, then do it** | Any topic becomes a task with `Ctrl Enter`: a checkbox on the map, an owner, and start and due dates. Parents show progress rings that roll up their whole branch. The same tasks appear in two more views: a **Board** (To do / In progress / Done, drag cards between columns) and a **Timeline** (a Gantt chart: drag bars to move them, drag their edges to resize, click an empty lane to schedule). Filter to *Mine* or *Unassigned*. In a live room you see which card a teammate is looking at. |
 | **Time machine** | History is an array of immutable snapshots that share structure. Open the clock and scrub through every change, or press ▶ to replay the board being built. The demo board ships with its own construction history. |
 | **The board lives in the URL** | *Share* serializes the board, compresses it with the browser's native `CompressionStream('deflate-raw')`, base64url-encodes it and puts it in the URL fragment. Fragments never reach a server, so there's no backend, no account and no tracking. The demo board fits in about 2 KB. |
 | **Smooth zoom that travels like a camera** | Long jumps (palette "jump to", fit, minimap) use van Wijk & Nuij's *smooth and efficient zooming and panning*: zoom out, travel, zoom in. Wheel zoom is damped and anchored to the cursor, and panning has momentum. |
@@ -107,4 +108,4 @@ This builds and pushes `dist/` to a `gh-pages` branch. Then set **Settings → P
 
 Press `?` in the app or open the command palette with `Ctrl/⌘ K`. The essentials:
 `Tab` child · `Enter` sibling · type to rename · `/` collapse · `Space`+drag pan ·
-`Ctrl`+scroll zoom · `⇧1` fit · `Ctrl Z` undo · `Alt`+drag copy · `V H M S R O D T A P E L` tools.
+`Ctrl`+scroll zoom · `⇧1` fit · `Ctrl Z` undo · `Ctrl Enter` task / next status · `Alt 1 2 3` Map, Board, Timeline · `Alt`+drag copy · `V H M S R O D T A P E L` tools.

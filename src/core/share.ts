@@ -20,6 +20,7 @@ function compact(doc: Doc) {
       if (n.side) o.s = n.side;
       if (n.collapsed) o.f = 1;
       if (n.layout) o.l = n.layout;
+      if (n.task) o.a = n.task;
       return o;
     }),
     l: Object.values(doc.links).map((l) => [l.id, l.from, l.to, l.color]),
@@ -30,7 +31,7 @@ function compact(doc: Doc) {
 function expand(c: any): unknown {
   const nodes: Record<string, unknown> = {};
   for (const o of c.n ?? [])
-    nodes[o.i] = { id: o.i, kind: o.k, x: o.x, y: o.y, w: o.w ?? 100, h: o.h ?? 40, text: o.t ?? '', color: o.c ?? 0, parent: o.p ?? null, rank: o.r ?? 0, side: o.s, collapsed: !!o.f, layout: o.l };
+    nodes[o.i] = { id: o.i, kind: o.k, x: o.x, y: o.y, w: o.w ?? 100, h: o.h ?? 40, text: o.t ?? '', color: o.c ?? 0, parent: o.p ?? null, rank: o.r ?? 0, side: o.s, collapsed: !!o.f, layout: o.l, task: o.a };
   const links: Record<string, unknown> = {};
   for (const [id, from, to, color] of c.l ?? []) links[id] = { id, from, to, color };
   const strokes: Record<string, unknown> = {};

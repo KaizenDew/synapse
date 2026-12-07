@@ -42,6 +42,12 @@ const P: Record<string, string> = {
   logout: 'M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4 M10 16l-4-4 4-4 M6 12h10',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 15a3 3 0 100-6 3 3 0 000 6z',
   restore: 'M4 12a8 8 0 108-8 M4 4v5h5 M12 8v4l3 2',
+  check: 'M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17z M8.2 12.3l2.6 2.6 5-5.4',
+  calendar: 'M5.5 5.5h13a1.5 1.5 0 011.5 1.5v11.5a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5V7a1.5 1.5 0 011.5-1.5z M4 10h16 M8.5 3.5v4 M15.5 3.5v4',
+  map: 'M12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z M14.3 11l4.2-3.5 M14.3 13l4.2 3.5 M9.7 11L5.5 7.5 M9.7 13l-4.2 3.5',
+  board: 'M5 4.5h3.5v15H5z M10.25 4.5h3.5v10h-3.5z M15.5 4.5H19v7h-3.5z',
+  timeline: 'M4 6h9 M8 12h11 M6 18h7 M4 3.5v17',
+  arrowUpRight: 'M7 17L17 7 M9 7h8v8',
 };
 
 export function Icon({ name, size = 18, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {

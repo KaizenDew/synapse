@@ -8,7 +8,8 @@
 import { store } from '../core/store';
 import { camera } from '../core/camera';
 import { THEME, hue, mix, rgba, type Palette } from '../core/colors';
-import { FONT, fontOf, placeholder, spec, wrap } from '../core/text';
+import { FONT, checkW, fontOf, placeholder, spec, wrap } from '../core/text';
+import { fmtDate, initials, nameColor, overdue, progress } from '../core/tasks';
 import { room, tickPeers } from '../collab/room';
 import { depthMap, docBounds, hiddenSet, kids, kidsMap, rootOf, strokeBox, descendants } from '../core/doc';
 import { pathOf, strokePath } from '../core/freehand';
@@ -72,6 +73,7 @@ export class Renderer {
   private epoch = -1;
   private bloom = false;
   mini: HTMLCanvasElement | null = null;
+  private sparks: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
   miniFrozen = false;
   miniMap = { s: 1, ox: 0, oy: 0, bx: 0, by: 0 };
   private cam: Cam = { x: 0, y: 0, z: 1, w: 1, h: 1, dpr: 1 };
@@ -488,11 +490,149 @@ export class Renderer {
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
-    if (!editing) this.text(ctx, n, depth, w, h, textColor, T, z);
+    const task = n.kind === 'topic' && n.task ? n.task : null;
+    if (task) {
+      const sp = spec('topic', depth);
+      const cw = checkW(sp);
+      const r = sp.size * 0.52;
+      const cx = -hw + sp.px + r - 2;
+      const done = task.status === 'done';
+      const cc = depth === 0 ? textColor : col;
+      ctx.lineWidth = Math.max(1.4, sp.size * 0.1);
+      ctx.strokeStyle = cc;
+      ctx.beginPath();
+      ctx.arc(cx, 0, r, 0, Math.PI * 2);
+      if (done) {
+        ctx.fillStyle = cc;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.48, 0.02 * r);
+        ctx.lineTo(cx - r * 0.12, r * 0.38);
+        ctx.lineTo(cx + r * 0.5, -r * 0.36);
+        ctx.strokeStyle = depth === 0 ? hue(n.color, theme) : T.node;
+        ctx.lineWidth = Math.max(1.6, sp.size * 0.13);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = al * (hover ? 1 : 0.8);
+        ctx.stroke();
+        if (task.status === 'doing') {
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.arc(cx, 0, r * 0.62, -Math.PI / 2, Math.PI / 2);
+          ctx.closePath();
+          ctx.fillStyle = cc;
+          ctx.fill();
+        }
+        ctx.globalAlpha = al;
+      }
+      if (!editing) {
+        ctx.save();
+        ctx.translate(cw / 2, 0);
+        if (done) ctx.globalAlpha = al * 0.55;
+        this.text(ctx, n, depth, w - cw, h, textColor, T, z, done);
+        ctx.restore();
+      }
+    } else if (!editing) this.text(ctx, n, depth, w, h, textColor, T, z);
+    if (n.kind === 'topic' && z > 0.3) this.badges(ctx, n, hw, hh, theme, T);
     ctx.restore();
   }
 
-  private text(ctx: CanvasRenderingContext2D, n: CNode, depth: number, w: number, h: number, color: string, T: Palette, z: number) {
+  /** Little tabs on a topic's top edge: progress of the tasks below it, the assignee, the due date. */
+  private badges(ctx: CanvasRenderingContext2D, n: CNode, hw: number, hh: number, theme: Theme, T: Palette) {
+    const prog = progress(store.doc).get(n.id);
+    const t = n.task;
+    if (!prog && !t?.owner && !t?.due) return;
+    const H = 18;
+    let x = hw - 10;
+    const y = -hh - H / 2;
+    const bg = theme === 'dark' ? '#171a26' : '#fffdf8';
+    ctx.font = `600 10.5px ${FONT}`;
+    ctx.textBaseline = 'middle';
+    const pill = (wd: number, stroke: string) => {
+      x -= wd;
+      ctx.beginPath();
+      ctx.roundRect(x, y, wd, H, H / 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+      const x0 = x;
+      x -= 4;
+      return x0;
+    };
+    if (t?.owner) {
+      const me = room.me.name === t.owner ? room.me : [...room.peers.values()].find((p) => p.name === t.owner);
+      const c = hue(me ? me.color : nameColor(t.owner), theme);
+      x -= H;
+      ctx.beginPath();
+      ctx.arc(x + H / 2, y + H / 2, H / 2, 0, Math.PI * 2);
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = bg;
+      ctx.stroke();
+      ctx.fillStyle = theme === 'dark' ? '#0b0c10' : '#fff';
+      ctx.textAlign = 'center';
+      ctx.font = `700 8.5px ${FONT}`;
+      ctx.fillText(initials(t.owner), x + H / 2, y + H / 2 + 0.5);
+      ctx.font = `600 10.5px ${FONT}`;
+      x -= 4;
+    }
+    if (t?.due) {
+      const late = overdue(t);
+      const label = fmtDate(t.due);
+      const c = late ? (theme === 'dark' ? '#ff7088' : '#cf2a4a') : t.status === 'done' ? T.dim : T.text;
+      const x0 = pill(ctx.measureText(label).width + 16, late ? c : rgba(T.text, 0.18));
+      ctx.fillStyle = c;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, x0 + 8, y + H / 2 + 0.5);
+    }
+    if (prog) {
+      const label = `${prog.done}/${prog.total}`;
+      const tw = ctx.measureText(label).width;
+      const col = hue(n.color, theme);
+      const x0 = pill(tw + 31, rgba(col, 0.55));
+      const cx = x0 + 11,
+        cy = y + H / 2,
+        r = 5;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(col, 0.25);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (prog.done) {
+        ctx.strokeStyle = col;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * prog.done) / prog.total);
+        ctx.stroke();
+      }
+      ctx.fillStyle = prog.done === prog.total ? col : T.text;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, x0 + 21, cy + 0.5);
+    }
+  }
+
+  /** Confetti-ish sparks from a task's checkbox. */
+  burst(id: string) {
+    const a = this.anims.get(id);
+    const n = store.doc.nodes[id];
+    if (!a || !n) return;
+    const sp = spec('topic', a.depth);
+    const x = a.x - a.w / 2 + sp.px + sp.size * 0.5;
+    const now = performance.now();
+    const theme = store.ui.theme;
+    for (let i = 0; i < 26; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const v = 80 + Math.random() * 220;
+      this.sparks.push({ x, y: a.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 60, t: now, c: hue(i % 3 === 0 ? n.color : (n.color + i) % 7, theme) });
+    }
+  }
+
+  private text(ctx: CanvasRenderingContext2D, n: CNode, depth: number, w: number, h: number, color: string, T: Palette, z: number, strike = false) {
     const s = spec(n.kind, depth);
     const str = n.text || placeholder(n.kind, depth);
     if (!str) return;
@@ -525,6 +665,18 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], 0, top + lh * (i + 0.5) + s.size * 0.05);
+    if (strike) {
+      ctx.strokeStyle = ctx.fillStyle as string;
+      ctx.lineWidth = Math.max(1, s.size * 0.08);
+      for (let i = 0; i < lines.length; i++) {
+        const lw = ctx.measureText(lines[i]).width;
+        const y = top + lh * (i + 0.5) + s.size * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(-lw / 2, y);
+        ctx.lineTo(lw / 2, y);
+        ctx.stroke();
+      }
+    }
   }
 
   /* ------------------------------------------------------------ edges */
@@ -822,6 +974,23 @@ export class Renderer {
     while (ix.eraser.length && now - ix.eraser[0].t > 260) ix.eraser.shift();
     trail(ix.laser, 700, T.laser, 7, true);
     trail(ix.eraser, 260, theme === 'dark' ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.35)', 14, false);
+
+    // task-done sparks
+    if (this.sparks.length) {
+      const life = 900;
+      this.sparks = this.sparks.filter((p) => now - p.t < life);
+      for (const p of this.sparks) {
+        const t = (now - p.t) / 1000;
+        const x = p.x + p.vx * t * (1 - t * 0.6);
+        const y = p.y + p.vy * t + 260 * t * t;
+        ctx.globalAlpha = 1 - (now - p.t) / life;
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2 * Math.max(u, 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // collaborators: their selections, laser pointers and cursors
     if (!room.peers.size) return;

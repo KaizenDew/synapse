@@ -7,6 +7,10 @@ import { countOutline, demoFrames, insertOutline, parseOutline } from './core/ou
 import type { CNode, Doc, Kind } from './core/types';
 import { ix } from './canvas/interaction';
 import { R } from './canvas/renderer';
+import * as T from './core/tasks';
+import type { Status, Task } from './core/types';
+import type { View } from './core/store';
+import { room } from './collab/room';
 
 const one = (): CNode | undefined => (store.ui.selection.length === 1 ? store.doc.nodes[store.ui.selection[0]] : undefined);
 
@@ -404,6 +408,10 @@ export function commands(): Command[] {
     { id: 'tidy', label: 'Tidy up all mind maps', icon: 'sparkle', run: tidy },
     { id: 'layout', label: 'Toggle balanced / one-sided layout', icon: 'layout', run: toggleLayout },
     { id: 'time', label: 'Open the time machine', icon: 'clock', run: () => store.setUI({ timeline: true }) },
+    { id: 'v-map', label: 'View: Mind map', keys: 'Alt 1', icon: 'map', run: () => setView('map') },
+    { id: 'v-board', label: 'View: Task board (kanban)', keys: 'Alt 2', icon: 'board', run: () => setView('board') },
+    { id: 'v-time', label: 'View: Timeline', keys: 'Alt 3', icon: 'timeline', run: () => setView('timeline') },
+    { id: 'task', label: 'Make selection a task / next status', keys: 'Ctrl Enter', icon: 'check', run: advanceSel },
     { id: 'share', label: 'Copy share link', icon: 'link2', run: shareLink },
     { id: 'png', label: 'Export as PNG', keys: 'Ctrl E', icon: 'image', run: exportPNG },
     { id: 'json', label: 'Export as JSON', icon: 'file', run: exportJSON },
@@ -430,4 +438,100 @@ export function commands(): Command[] {
 
 export function hasContent(d: Doc = store.doc) {
   return Object.keys(d.nodes).length + Object.keys(d.strokes).length > 0;
+}
+
+/* ---------------------------------------------------------------- tasks & views */
+
+export function setView(v: View) {
+  if (store.ui.editing) finishEdit();
+  store.setUI({ view: v });
+}
+
+/** Turn the selected topics into tasks, or back into plain topics if they all already are. */
+export function toggleTaskSel() {
+  const ids = store.ui.selection.filter((id) => store.doc.nodes[id]?.kind === 'topic');
+  if (!ids.length) return store.toast('Select a mind-map topic to make it a task');
+  const all = ids.every((id) => T.isTask(store.doc.nodes[id]));
+  let d = store.doc;
+  for (const id of ids) d = T.setTask(d, id, all ? undefined : (d.nodes[id].task ?? { status: 'todo' }));
+  store.set(d);
+}
+
+export function setStatus(id: string, status: Status) {
+  const n = store.doc.nodes[id];
+  if (!n || n.kind !== 'topic' || n.task?.status === status) return;
+  store.set(T.patchTask(store.doc, id, { status }));
+  if (status === 'done') celebrate(id);
+}
+
+export function cycleStatus(id: string) {
+  const n = store.doc.nodes[id];
+  if (!T.isTask(n)) return;
+  setStatus(id, T.NEXT[n.task.status]);
+}
+
+/** Ctrl+Enter: make the selection tasks, or move them one status forward. */
+export function advanceSel() {
+  const ids = store.ui.selection.filter((id) => store.doc.nodes[id]?.kind === 'topic');
+  if (!ids.length) return;
+  if (!ids.every((id) => T.isTask(store.doc.nodes[id]))) return toggleTaskSel();
+  for (const id of ids) cycleStatus(id);
+}
+
+export function patchTask(id: string, p: Partial<Task>, commit = true) {
+  store.set(T.patchTask(store.doc, id, p), commit);
+}
+
+export const myName = () => room.me.name;
+
+/** Where a task created from the board or timeline goes: under the root that holds most tasks. */
+function taskHome(): string {
+  const doc = store.doc;
+  const count = new Map<string, number>();
+  for (const t of T.tasks(doc)) {
+    const r = D.rootOf(doc, t.id).id;
+    count.set(r, (count.get(r) ?? 0) + 1);
+  }
+  let best = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!best) {
+    const roots = Object.values(doc.nodes).filter((n) => n.kind === 'topic' && !n.parent);
+    best = roots.sort((a, b) => D.descendants(doc, b.id).length - D.descendants(doc, a.id).length)[0]?.id;
+  }
+  if (best) return best;
+  const b = D.docBounds(doc);
+  const n = { ...makeNode('topic', b ? b.x0 : 0, b ? b.y1 + 260 : 0), text: 'Tasks', color: 1, parent: null };
+  store.set(D.withNode(doc, D.sized(n, 0)), false);
+  return n.id;
+}
+
+export function addTask(text: string, p: Partial<Task> = {}): string | null {
+  text = text.trim();
+  if (!text) return null;
+  const home = taskHome();
+  const [d, id] = D.addChild(store.doc, home, text);
+  store.set(T.setTask(d, id, { status: 'todo', ...p }));
+  return id;
+}
+
+/** Leave the board/timeline and fly to a task on the map, unfolding branches that hide it. */
+export function showOnMap(id: string) {
+  let d = store.doc;
+  const hid = D.hiddenSet(d);
+  if (hid.has(id)) {
+    const p: Record<string, Partial<CNode>> = {};
+    let q = d.nodes[id]?.parent ? d.nodes[d.nodes[id].parent!] : undefined;
+    while (q) {
+      if (q.collapsed) p[q.id] = { collapsed: false };
+      q = q.parent ? d.nodes[q.parent] : undefined;
+    }
+    d = D.relayout(D.patch(d, p), id);
+    store.set(d);
+  }
+  store.setUI({ view: 'map' });
+  requestAnimationFrame(() => jumpTo(id));
+}
+
+/** A tiny burst of particles when a task is finished. */
+function celebrate(id: string) {
+  R.current?.burst(id);
 }

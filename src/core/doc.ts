@@ -4,6 +4,7 @@
  */
 import type { CNode, Doc, Link, Stroke } from './types';
 import { measure } from './text';
+import { cleanTask } from './tasks';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 5);
 export const emptyDoc = (): Doc => ({ nodes: {}, links: {}, strokes: {} });
@@ -496,6 +497,10 @@ export function sanitize(raw: unknown): Doc {
       collapsed: !!n.collapsed,
       layout: n.layout === 'right' ? 'right' : undefined,
     };
+    if (n.kind === 'topic') {
+      const t = cleanTask(n.task);
+      if (t) d.nodes[n.id].task = t;
+    }
   }
   for (const l of Object.values(r.links ?? {}) as Link[])
     if (l && typeof l.id === 'string' && d.nodes[l.from] && d.nodes[l.to])

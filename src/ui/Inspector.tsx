@@ -7,6 +7,7 @@ import { R } from '../canvas/renderer';
 import { ix } from '../canvas/interaction';
 import * as A from '../actions';
 import { Icon } from './Icon';
+import { TaskControls } from './TaskUI';
 
 /** A contextual bar that floats above the selection and follows it every frame. */
 export function Inspector() {
@@ -105,6 +106,13 @@ export function Inspector() {
               <Icon name="split" size={16} />
             </button>
           )}
+        </>
+      )}
+      {one?.kind === 'topic' && (
+        <>
+          <span className="sep" />
+          <TaskControls n={one} />
+          <span className="sep" />
         </>
       )}
       {one && (

@@ -1,5 +1,6 @@
 import { store } from '../core/store';
-import { hiddenSet, kidsMap, strokeNear, distSeg } from '../core/doc';
+import { depthOf, hiddenSet, kidsMap, strokeNear, distSeg } from '../core/doc';
+import { spec } from '../core/text';
 import type { CNode } from '../core/types';
 import { ix } from './interaction';
 import { linkGeom, qpt, tilt } from './geometry';
@@ -10,6 +11,7 @@ export type Hit =
   | { t: 'stroke'; id: string }
   | { t: 'plus'; id: string }
   | { t: 'badge'; id: string }
+  | { t: 'check'; id: string }
   | { t: 'resize'; id: string; c: number }
   | null;
 
@@ -79,7 +81,15 @@ export function hitTest(
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i];
     if (n.kind !== 'topic' || hid.has(n.id) || opts.exclude?.has(n.id)) continue;
-    if (inside(n, x, y, 3 * u)) return { t: 'node', id: n.id };
+    if (inside(n, x, y, 3 * u)) {
+      if (n.task && handles) {
+        const sp = spec('topic', depthOf(doc, n.id));
+        const r = sp.size * 0.52;
+        const cx = n.x - n.w / 2 + sp.px + r - 2;
+        if (Math.hypot(x - cx, y - n.y) < r + 4 * u) return { t: 'check', id: n.id };
+      }
+      return { t: 'node', id: n.id };
+    }
   }
   if (opts.topicsOnly) return null;
   for (let i = nodes.length - 1; i >= 0; i--) {

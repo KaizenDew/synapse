@@ -32,6 +32,31 @@ export function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (ui.palette) return;
+  if (e.altKey && !mod && ['1', '2', '3'].includes(e.key.length === 1 ? e.key : '')) {
+    e.preventDefault();
+    return A.setView((['map', 'board', 'timeline'] as const)[+e.key - 1]);
+  }
+  if (e.altKey && /^Digit[123]$/.test(e.code)) {
+    e.preventDefault();
+    return A.setView((['map', 'board', 'timeline'] as const)[+e.code.slice(5) - 1]);
+  }
+  if (ui.view !== 'map') {
+    // the map's shortcuts would act on things you can't see
+    if (mod && k.toLowerCase() === 'z') {
+      e.preventDefault();
+      return e.shiftKey ? store.redo() : store.undo();
+    }
+    if (mod && k.toLowerCase() === 'k') {
+      e.preventDefault();
+      return store.setUI({ palette: true });
+    }
+    if (mod && k === 'Enter') {
+      e.preventDefault();
+      return A.advanceSel();
+    }
+    if (k === 'Escape') store.select([]);
+    return;
+  }
   if (k === ' ') {
     ix.space = true;
     e.preventDefault();
@@ -39,6 +64,10 @@ export function onKeyDown(e: KeyboardEvent) {
   }
 
   if (mod) {
+    if (k === 'Enter') {
+      e.preventDefault();
+      return A.advanceSel();
+    }
     switch (k.toLowerCase()) {
       case 'z':
         e.preventDefault();

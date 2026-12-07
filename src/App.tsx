@@ -9,10 +9,14 @@ import { isTyping, onKeyDown, onKeyUp } from './keys';
 import { pasteText } from './actions';
 import { boot } from './persist';
 import { FollowFrame } from './ui/Room';
+import { Views } from './ui/Views';
+import { Board } from './ui/Board';
+import { TimelineView } from './ui/TimelineView';
 
 export default function App() {
   const theme = useStore((s) => s.ui.theme);
   const tool = useStore((s) => s.ui.tool);
+  const view = useStore((s) => s.ui.view);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -51,12 +55,15 @@ export default function App() {
   }, []);
 
   return (
-    <div className={'app tool-' + tool}>
+    <div className={'app tool-' + tool + ' view-' + view}>
       <CanvasView />
       <FollowFrame />
       <TextEditor />
       <Inspector />
+      <Board />
+      <TimelineView />
       <TopBar />
+      <Views />
       <Toolbar />
       <ZoomBar />
       <Minimap />

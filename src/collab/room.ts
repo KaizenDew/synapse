@@ -6,6 +6,7 @@ import { store } from '../core/store';
 import { camera } from '../core/camera';
 import { ix } from '../canvas/interaction';
 import type { CNode, Doc } from '../core/types';
+import { cleanTask } from '../core/tasks';
 
 /**
  * Live rooms.
@@ -153,8 +154,12 @@ const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 /** Peers are untrusted: anything malformed is treated as absent. */
 function clean(k: Key, id: string, v: any): any {
   if (!v || typeof v !== 'object' || v.id !== id) return undefined;
-  if (k === 'nodes')
-    return KINDS.has(v.kind) && fin(v.x) && fin(v.y) && fin(v.w) && fin(v.h) && typeof v.text === 'string' && v.text.length <= 5000 ? v : undefined;
+  if (k === 'nodes') {
+    if (!(KINDS.has(v.kind) && fin(v.x) && fin(v.y) && fin(v.w) && fin(v.h) && typeof v.text === 'string' && v.text.length <= 5000)) return undefined;
+    if (v.task === undefined) return v;
+    const t = v.kind === 'topic' ? cleanTask(v.task) : undefined;
+    return t && JSON.stringify(t) === JSON.stringify(v.task) ? v : { ...v, task: t };
+  }
   if (k === 'links') return typeof v.from === 'string' && typeof v.to === 'string' && fin(v.color) ? v : undefined;
   return Array.isArray(v.pts) && v.pts.length >= 3 && v.pts.length <= 30000 && fin(v.size) && fin(v.color) ? v : undefined;
 }
@@ -465,8 +470,12 @@ function syncPeers() {
       peer.ty = c[1];
     }
     peer.cursor = !!c;
-    peer.sel = Array.isArray(st.sel) ? st.sel.filter((x: unknown) => typeof x === 'string').slice(0, 60) : [];
-    peer.editing = typeof st.editing === 'string' ? st.editing : null;
+    const sel: string[] = Array.isArray(st.sel) ? st.sel.filter((x: unknown) => typeof x === 'string').slice(0, 60) : [];
+    const editing = typeof st.editing === 'string' ? st.editing : null;
+    // the board and timeline show who is looking at what, so they need to re-render
+    if (editing !== peer.editing || sel.length !== peer.sel.length || sel.some((x, i) => x !== peer.sel[i])) changed = true;
+    peer.sel = sel;
+    peer.editing = editing;
     const v = st.view;
     peer.view = Array.isArray(v) && v.length === 5 && v.every(fin) && v[2] > 0 && v[3] > 0 && v[4] > 0 ? { x: v[0], y: v[1], z: v[2], w: v[3], h: v[4] } : null;
     if (st.lseq !== peer.lseq) {
