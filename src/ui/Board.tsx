@@ -8,6 +8,7 @@ import type { CNode, Status, Task } from '../core/types';
 import * as A from '../actions';
 import { Icon } from './Icon';
 import { DatePicker, OwnerPicker, StatusIcon } from './TaskUI';
+import { SocialChips } from './Discuss';
 
 export type Filter = 'all' | 'mine' | 'open';
 type TaskNode = CNode & { task: Task };
@@ -275,6 +276,9 @@ function CardBody({ t }: { t: TaskNode }) {
       <div className="card-foot">
         <OwnerPicker id={t.id} owner={t.task.owner} />
         <DatePicker id={t.id} value={t.task.due} field="due" />
+        <span className="card-social">
+          <SocialChips id={t.id} />
+        </span>
       </div>
     </>
   );

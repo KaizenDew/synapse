@@ -40,6 +40,14 @@ export function onKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     return A.setView((['map', 'board', 'timeline'] as const)[+e.code.slice(5) - 1]);
   }
+  if (e.altKey && !mod && e.code === 'KeyC') {
+    e.preventDefault();
+    return A.commentSel();
+  }
+  if (e.altKey && !mod && e.code === 'KeyV') {
+    e.preventDefault();
+    return A.voteSel();
+  }
   if (ui.view !== 'map') {
     // the map's shortcuts would act on things you can't see
     if (mod && k.toLowerCase() === 'z') {
@@ -54,7 +62,10 @@ export function onKeyDown(e: KeyboardEvent) {
       e.preventDefault();
       return A.advanceSel();
     }
-    if (k === 'Escape') store.select([]);
+    if (k === 'Escape') {
+      if (ui.selection.length) store.select([]);
+      else if (ui.discuss) store.setUI({ discuss: null });
+    }
     return;
   }
   if (k === ' ') {
@@ -121,6 +132,7 @@ export function onKeyDown(e: KeyboardEvent) {
     case 'Escape':
       if (room.following !== null) return stopFollow();
       if (sel.length) store.select([]);
+      else if (ui.discuss) store.setUI({ discuss: null });
       else store.setUI({ tool: 'select', timeline: false });
       return;
     case 'Delete':

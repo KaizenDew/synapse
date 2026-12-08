@@ -25,6 +25,8 @@ function compact(doc: Doc) {
     }),
     l: Object.values(doc.links).map((l) => [l.id, l.from, l.to, l.color]),
     s: Object.values(doc.strokes).map((s) => [s.id, s.color, r1(s.size), s.pts.map((v, i) => (i % 3 === 2 ? Math.round(v * 100) / 100 : r1(v)))]),
+    m: Object.values(doc.comments).map((c) => [c.id, c.node, c.by, c.name, c.color, c.text, c.at, c.resolved ? 1 : 0]),
+    o: Object.values(doc.votes).map((v) => [v.node, v.by, v.name, v.color]),
   };
 }
 
@@ -36,7 +38,11 @@ function expand(c: any): unknown {
   for (const [id, from, to, color] of c.l ?? []) links[id] = { id, from, to, color };
   const strokes: Record<string, unknown> = {};
   for (const [id, color, size, pts] of c.s ?? []) strokes[id] = { id, color, size, pts };
-  return { nodes, links, strokes };
+  const comments: Record<string, unknown> = {};
+  for (const [id, node, by, name, color, text, at, r] of c.m ?? []) comments[id] = { id, node, by, name, color, text, at, resolved: r === 1 };
+  const votes: Record<string, unknown> = {};
+  for (const [node, by, name, color] of c.o ?? []) votes[`${node}.${by}`] = { id: `${node}.${by}`, node, by, name, color };
+  return { nodes, links, strokes, comments, votes };
 }
 
 function toB64url(buf: Uint8Array) {

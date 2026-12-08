@@ -12,11 +12,14 @@ import { FollowFrame } from './ui/Room';
 import { Views } from './ui/Views';
 import { Board } from './ui/Board';
 import { TimelineView } from './ui/TimelineView';
+import { Discuss } from './ui/Discuss';
+import { Templates } from './ui/Templates';
 
 export default function App() {
   const theme = useStore((s) => s.ui.theme);
   const tool = useStore((s) => s.ui.tool);
   const view = useStore((s) => s.ui.view);
+  const discuss = useStore((s) => s.ui.discuss);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -55,13 +58,14 @@ export default function App() {
   }, []);
 
   return (
-    <div className={'app tool-' + tool + ' view-' + view}>
+    <div className={'app tool-' + tool + ' view-' + view + (discuss ? ' discuss-open' : '')}>
       <CanvasView />
       <FollowFrame />
       <TextEditor />
       <Inspector />
       <Board />
       <TimelineView />
+      <Discuss />
       <TopBar />
       <Views />
       <Toolbar />
@@ -72,6 +76,7 @@ export default function App() {
       <Toast />
       <Palette />
       <Help />
+      <Templates />
       <Tooltip />
     </div>
   );

@@ -11,6 +11,8 @@ import * as T from './core/tasks';
 import type { Status, Task } from './core/types';
 import type { View } from './core/store';
 import { room } from './collab/room';
+import * as So from './core/social';
+import type { Discuss } from './core/store';
 
 const one = (): CNode | undefined => (store.ui.selection.length === 1 ? store.doc.nodes[store.ui.selection[0]] : undefined);
 
@@ -412,6 +414,11 @@ export function commands(): Command[] {
     { id: 'v-board', label: 'View: Task board (kanban)', keys: 'Alt 2', icon: 'board', run: () => setView('board') },
     { id: 'v-time', label: 'View: Timeline', keys: 'Alt 3', icon: 'timeline', run: () => setView('timeline') },
     { id: 'task', label: 'Make selection a task / next status', keys: 'Ctrl Enter', icon: 'check', run: advanceSel },
+    { id: 'comment', label: 'Comment on selection', keys: 'Alt C', icon: 'chat', run: commentSel },
+    { id: 'vote', label: 'Vote for selection', keys: 'Alt V', icon: 'vote', run: voteSel },
+    { id: 'p-comments', label: 'Show all comments', icon: 'chat', run: () => openDiscuss('comments') },
+    { id: 'p-votes', label: 'Dot voting: show results', icon: 'vote', run: () => openDiscuss('votes') },
+    { id: 'templates', label: 'Insert a template…', icon: 'template', run: () => store.setUI({ templates: true }) },
     { id: 'share', label: 'Copy share link', icon: 'link2', run: shareLink },
     { id: 'png', label: 'Export as PNG', keys: 'Ctrl E', icon: 'image', run: exportPNG },
     { id: 'json', label: 'Export as JSON', icon: 'file', run: exportJSON },
@@ -534,4 +541,72 @@ export function showOnMap(id: string) {
 /** A tiny burst of particles when a task is finished. */
 function celebrate(id: string) {
   R.current?.burst(id);
+}
+
+/* ---------------------------------------------------------------- comments & votes */
+
+const me = () => room.me;
+
+export function toggleDiscuss(k: Discuss) {
+  store.setUI({ discuss: store.ui.discuss === k ? null : k });
+}
+
+export function openDiscuss(k: Discuss) {
+  store.setUI({ discuss: k });
+}
+
+/** Select a node and open its thread in the comments panel. */
+export function openThread(id: string) {
+  store.select([id]);
+  store.setUI({ discuss: 'comments' });
+}
+
+/** Alt C: open the thread of the selected node (or the panel itself). */
+export function commentSel() {
+  const sel = store.ui.selection.filter((id) => store.doc.nodes[id]);
+  if (sel.length > 1) store.select([sel[0]]);
+  store.setUI({ discuss: 'comments' });
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus());
+}
+
+export function addComment(node: string, text: string) {
+  const d = So.addComment(store.doc, node, text, me());
+  if (d !== store.doc) store.set(d);
+}
+
+export function editComment(id: string, text: string) {
+  store.set(So.editComment(store.doc, id, text));
+}
+
+export function deleteComment(id: string) {
+  store.set(So.deleteComment(store.doc, id));
+}
+
+export function resolveThread(node: string, resolved: boolean) {
+  store.set(So.setResolved(store.doc, node, resolved));
+  if (resolved) store.toast('Thread resolved ✓');
+}
+
+export function toggleVote(id: string) {
+  const had = !!store.doc.votes[So.voteId(id, me().id)];
+  store.set(So.toggleVote(store.doc, id, me()));
+  if (!had) R.current?.pop(id);
+}
+
+/** Alt V: vote for every selected item (or take the votes back if they all have yours). */
+export function voteSel() {
+  const ids = store.ui.selection.filter((id) => store.doc.nodes[id] && store.doc.nodes[id].kind !== 'text');
+  if (!ids.length) return store.toast('Select a topic, shape or sticky to vote for it');
+  const mine = (id: string) => !!store.doc.votes[So.voteId(id, me().id)];
+  const all = ids.every(mine);
+  let d = store.doc;
+  for (const id of ids) if (all || !mine(id)) d = So.toggleVote(d, id, me());
+  store.set(d);
+  if (!all) for (const id of ids) R.current?.pop(id);
+}
+
+export function clearVotes() {
+  if (!Object.keys(store.doc.votes).length) return;
+  store.set(So.clearVotes(store.doc));
+  store.toast('Votes cleared — undo brings them back');
 }

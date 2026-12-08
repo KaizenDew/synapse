@@ -15,7 +15,8 @@ import { depthMap, docBounds, hiddenSet, kids, kidsMap, rootOf, strokeBox, desce
 import { pathOf, strokePath } from '../core/freehand';
 import type { CNode, Theme } from '../core/types';
 import { ix } from './interaction';
-import { badgePos, CORNERS, plusPos, sideOf } from './hit';
+import { badgePos, commentBox, CORNERS, plusPos, showsThread, showsVote, sideOf, SOCIAL_Z, voteBox } from './hit';
+import { threads, votes } from '../core/social';
 import { branchPts, linkGeom, qpt, tilt, type Box } from './geometry';
 
 export interface Anim {
@@ -276,7 +277,10 @@ export class Renderer {
     // 4. topics
     for (const a of this.anims.values()) if (a.n.kind === 'topic' && vis(a)) this.node(ctx, a, T, theme, z, live && ui.editing === a.n.id);
 
-    // 5. ink
+    // 5. comment bubbles and vote pills, above the shapes they belong to
+    if (z > SOCIAL_Z) for (const a of this.anims.values()) if (vis(a)) this.social(ctx, a, T, theme);
+
+    // 6. ink
     for (const id in doc.strokes) {
       const s = doc.strokes[id];
       const b = strokeBox(s);
@@ -546,6 +550,11 @@ export class Renderer {
     if (!prog && !t?.owner && !t?.due) return;
     const H = 18;
     let x = hw - 10;
+    const th = threads(store.doc).get(n.id);
+    if (th && showsThread(th.resolved)) {
+      const cb = commentBox({ w: hw * 2, h: hh * 2 }, th.list.length);
+      x = cb.x - cb.w / 2 - 4;
+    }
     const y = -hh - H / 2;
     const bg = theme === 'dark' ? '#171a26' : '#fffdf8';
     ctx.font = `600 10.5px ${FONT}`;
@@ -614,6 +623,124 @@ export class Renderer {
       ctx.textAlign = 'left';
       ctx.fillText(label, x0 + 21, cy + 0.5);
     }
+  }
+
+  private pops = new Map<string, number>();
+  /** A little bounce on a vote pill when someone votes. */
+  pop(id: string) {
+    this.pops.set(id, performance.now());
+  }
+
+  private social(ctx: CanvasRenderingContext2D, a: Anim, T: Palette, theme: Theme) {
+    const n = a.n;
+    const doc = store.doc;
+    const th = threads(doc).get(n.id);
+    const vs = n.kind === 'text' ? undefined : votes(doc).get(n.id);
+    const count = vs?.length ?? 0;
+    const showV = n.kind !== 'text' && showsVote(count);
+    const showT = !!th && showsThread(th.resolved);
+    if (!showV && !showT) return;
+    const al = Math.max(0, Math.min(1, a.a));
+    if (al < 0.05) return;
+    const dark = theme === 'dark';
+    const bg = dark ? '#171a26' : '#fffdf8';
+    const ink = dark ? '#0b0c10' : '#ffffff';
+    ctx.save();
+    ctx.globalAlpha = al;
+    ctx.translate(a.x, a.y);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    if (showT && th) {
+      const b = commentBox(a, th.list.length);
+      const x0 = b.x - b.w / 2,
+        y0 = b.y - b.h / 2;
+      const last = th.list[th.list.length - 1];
+      const c = th.resolved ? T.dim : hue(last.color, theme);
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, b.w, b.h, [b.h / 2, b.h / 2, b.h / 2, 3]);
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = th.resolved ? bg : c;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      if (th.resolved) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = rgba(T.text, 0.25);
+        ctx.stroke();
+      }
+      // a tiny speech glyph, then the count
+      const gx = x0 + 9,
+        gy = b.y;
+      ctx.beginPath();
+      ctx.roundRect(gx - 4.5, gy - 3.5, 9, 6.5, 2);
+      ctx.moveTo(gx - 2.5, gy + 3);
+      ctx.lineTo(gx - 3.5, gy + 5.5);
+      ctx.lineTo(gx + 0.5, gy + 3);
+      ctx.fillStyle = th.resolved ? T.dim : ink;
+      ctx.fill();
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.fillStyle = th.resolved ? T.dim : ink;
+      ctx.fillText(String(th.list.length), x0 + 9 + (b.w - 9) / 2, b.y + 0.5);
+    }
+    if (showV) {
+      const b = voteBox({ w: a.w, h: a.h, kind: n.kind }, count);
+      const t0 = this.pops.get(n.id);
+      let k = 1;
+      if (t0 !== undefined) {
+        const p = (performance.now() - t0) / 420;
+        if (p >= 1) this.pops.delete(n.id);
+        else k = 1 + 0.32 * Math.sin(Math.PI * p) * (1 - p);
+      }
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.scale(k, k);
+      const mine = !!vs?.some((v) => v.by === room.me.id);
+      const x0 = -b.w / 2;
+      ctx.beginPath();
+      ctx.roundRect(x0, -b.h / 2, b.w, b.h, b.h / 2);
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = mine ? T.accent : bg;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      if (!mine) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = count ? rgba(T.text, 0.28) : rgba(T.text, 0.16);
+        ctx.stroke();
+      }
+      const fg = mine ? ink : count ? T.text : T.dim;
+      // up-arrow
+      ctx.beginPath();
+      ctx.moveTo(x0 + 9, 2.5);
+      ctx.lineTo(x0 + 13, -3);
+      ctx.lineTo(x0 + 17, 2.5);
+      ctx.closePath();
+      ctx.fillStyle = fg;
+      ctx.fill();
+      ctx.font = `700 10.5px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(String(count), x0 + 21, 0.5);
+      const dots = Math.min(count, 4);
+      if (dots && vs) {
+        let dx = x0 + 21 + ctx.measureText(String(count)).width + 7;
+        for (let i = 0; i < dots; i++) {
+          ctx.beginPath();
+          ctx.arc(dx + 3.5, 0, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = hue(vs[i].color, theme);
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = mine ? T.accent : bg;
+          ctx.stroke();
+          dx += 7;
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   /** Confetti-ish sparks from a task's checkbox. */

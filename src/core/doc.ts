@@ -5,9 +5,10 @@
 import type { CNode, Doc, Link, Stroke } from './types';
 import { measure } from './text';
 import { cleanTask } from './tasks';
+import { cleanComment, cleanVote, pruneSocial } from './social';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 5);
-export const emptyDoc = (): Doc => ({ nodes: {}, links: {}, strokes: {} });
+export const emptyDoc = (): Doc => ({ nodes: {}, links: {}, strokes: {}, comments: {}, votes: {} });
 
 const EMPTY: CNode[] = [];
 
@@ -288,7 +289,8 @@ export function removeItems(doc: Doc, ids: string[]): Doc {
   }
   const strokes: Record<string, Stroke> = {};
   for (const id in doc.strokes) if (!kill.has(id)) strokes[id] = doc.strokes[id];
-  let d: Doc = { nodes, links, strokes };
+  const gone = new Set([...kill].filter((id) => doc.nodes[id]));
+  let d: Doc = pruneSocial({ ...doc, nodes, links, strokes }, gone);
   const roots = new Set([...touched].filter((t) => nodes[t]).map((t) => rootOf(d, t).id));
   for (const r of roots) d = layoutTree(d, r);
   return d;
@@ -356,7 +358,7 @@ export function cloneItems(src: Doc, dst: Doc, ids: string[], dx: number, dy: nu
     strokes[ns.id] = ns;
     newStrokes.push(ns.id);
   }
-  let d: Doc = { nodes, links, strokes };
+  let d: Doc = { ...dst, nodes, links, strokes };
   for (const nid of reroot) {
     d = remeasure(d, [nid, ...descendants(d, nid)]);
     d = layoutTree(d, nid);
@@ -513,5 +515,13 @@ export function sanitize(raw: unknown): Doc {
         color: Math.abs(Math.round(num(s.color))) % 8,
         size: Math.max(0.5, num(s.size, 4)),
       };
+  for (const c of Object.values(r.comments ?? {})) {
+    const x = cleanComment(c);
+    if (x && d.nodes[x.node]) d.comments[x.id] = x;
+  }
+  for (const v of Object.values(r.votes ?? {})) {
+    const x = cleanVote(v);
+    if (x && d.nodes[x.node]) d.votes[x.id] = x;
+  }
   return remeasureAll(d);
 }

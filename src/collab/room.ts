@@ -7,6 +7,8 @@ import { camera } from '../core/camera';
 import { ix } from '../canvas/interaction';
 import type { CNode, Doc } from '../core/types';
 import { cleanTask } from '../core/tasks';
+import { cleanComment, cleanVote } from '../core/social';
+import { emptyDoc } from '../core/doc';
 
 /**
  * Live rooms.
@@ -21,8 +23,8 @@ import { cleanTask } from '../core/tasks';
  * only tracks this user's changes, so you never undo a teammate's work.
  */
 
-type Key = 'nodes' | 'links' | 'strokes';
-const KEYS: Key[] = ['nodes', 'links', 'strokes'];
+type Key = 'nodes' | 'links' | 'strokes' | 'comments' | 'votes';
+const KEYS: Key[] = ['nodes', 'links', 'strokes', 'comments', 'votes'];
 const LOCAL = { local: true };
 const SEED = { seed: true };
 
@@ -61,6 +63,8 @@ export interface Peer {
 }
 
 interface Me {
+  /** Random, stable per browser: who wrote a comment or cast a vote. */
+  id: string;
   name: string;
   color: number;
 }
@@ -71,14 +75,24 @@ const ADJ = ['Swift', 'Quiet', 'Bold', 'Lucid', 'Brave', 'Witty', 'Calm', 'Keen'
 const ANIMAL = ['Otter', 'Fox', 'Heron', 'Lynx', 'Panda', 'Koala', 'Falcon', 'Badger', 'Gecko', 'Orca', 'Raven', 'Moth', 'Bison', 'Ibis', 'Wombat', 'Marten'];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
+function newMeId() {
+  const a = new Uint8Array(10);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+}
+
 function loadMe(): Me {
   try {
     const m = JSON.parse(localStorage.getItem('synapse.me') ?? 'null');
-    if (m && typeof m.name === 'string' && m.name.trim() && Number.isInteger(m.color)) return { name: m.name.slice(0, 24), color: m.color % 7 };
+    if (m && typeof m.name === 'string' && m.name.trim() && Number.isInteger(m.color)) {
+      const me = { id: typeof m.id === 'string' && /^[a-z0-9]{6,24}$/.test(m.id) ? m.id : newMeId(), name: m.name.slice(0, 24), color: m.color % 7 };
+      if (me.id !== m.id) localStorage.setItem('synapse.me', JSON.stringify(me));
+      return me;
+    }
   } catch {
     /* ignore */
   }
-  const me = { name: `${pick(ADJ)} ${pick(ANIMAL)}`, color: Math.floor(Math.random() * 7) };
+  const me = { id: newMeId(), name: `${pick(ADJ)} ${pick(ANIMAL)}`, color: Math.floor(Math.random() * 7) };
   try {
     localStorage.setItem('synapse.me', JSON.stringify(me));
   } catch {
@@ -151,6 +165,9 @@ function saveMe() {
 const KINDS = new Set(['topic', 'rect', 'ellipse', 'diamond', 'sticky', 'text']);
 const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
+/** Keep the peer's object (so identity diffs stay cheap) unless cleaning changed it. */
+const same = <T,>(v: T, c: T | undefined) => (c && JSON.stringify(c) === JSON.stringify(v) ? v : c);
+
 /** Peers are untrusted: anything malformed is treated as absent. */
 function clean(k: Key, id: string, v: any): any {
   if (!v || typeof v !== 'object' || v.id !== id) return undefined;
@@ -161,6 +178,8 @@ function clean(k: Key, id: string, v: any): any {
     return t && JSON.stringify(t) === JSON.stringify(v.task) ? v : { ...v, task: t };
   }
   if (k === 'links') return typeof v.from === 'string' && typeof v.to === 'string' && fin(v.color) ? v : undefined;
+  if (k === 'comments') return same(v, cleanComment(v));
+  if (k === 'votes') return same(v, cleanVote(v));
   return Array.isArray(v.pts) && v.pts.length >= 3 && v.pts.length <= 30000 && fin(v.size) && fin(v.color) ? v : undefined;
 }
 
@@ -183,7 +202,7 @@ let lastLaserT = 0;
 let lseq = 0;
 
 function readY(maps: Record<Key, Y.Map<any>>): Doc {
-  const d: Doc = { nodes: {}, links: {}, strokes: {} };
+  const d: Doc = emptyDoc();
   for (const k of KEYS)
     maps[k].forEach((v, id) => {
       const c = clean(k, id, v);
@@ -221,7 +240,7 @@ export async function joinRoom(id: string, opts: JoinOpts = {}) {
   bump();
 
   const ydoc = new Y.Doc();
-  const maps = { nodes: ydoc.getMap<any>('nodes'), links: ydoc.getMap<any>('links'), strokes: ydoc.getMap<any>('strokes') };
+  const maps = Object.fromEntries(KEYS.map((k) => [k, ydoc.getMap<any>(k)])) as Record<Key, Y.Map<any>>;
   const idb = new IndexeddbPersistence(`synapse.room.${id}`, ydoc);
   await Promise.race([idb.whenSynced, new Promise((r) => setTimeout(r, 1500))]);
   if (room.id !== id) {
@@ -240,7 +259,7 @@ export async function joinRoom(id: string, opts: JoinOpts = {}) {
   store.reset([initial]);
   opts.onBoard?.();
 
-  const um = new Y.UndoManager([maps.nodes, maps.links, maps.strokes], {
+  const um = new Y.UndoManager(KEYS.map((k) => maps[k]), {
     trackedOrigins: new Set([LOCAL]),
     captureTimeout: 3_600_000, // steps are cut explicitly at every store commit
   });
@@ -248,7 +267,7 @@ export async function joinRoom(id: string, opts: JoinOpts = {}) {
   S = s;
 
   /* incoming ------------------------------------------------------------- */
-  const pending: Record<Key, Set<string>> = { nodes: new Set(), links: new Set(), strokes: new Set() };
+  const pending = Object.fromEntries(KEYS.map((k) => [k, new Set<string>()])) as Record<Key, Set<string>>;
   for (const k of KEYS) {
     const obs = (ev: Y.YMapEvent<any>, tr: Y.Transaction) => {
       if (tr.origin === LOCAL) return;

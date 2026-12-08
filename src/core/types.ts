@@ -50,10 +50,36 @@ export interface Stroke {
   size: number;
 }
 
+/** One message in the thread attached to a node. */
+export interface Comment {
+  id: string;
+  node: string;
+  /** Stable id of the author's browser (there are no accounts). */
+  by: string;
+  name: string;
+  color: number;
+  text: string;
+  /** Epoch milliseconds. */
+  at: number;
+  /** Threads are resolved as a whole: every message carries the flag. */
+  resolved?: boolean;
+}
+
+/** One person's vote on one node. The id is `${node}.${by}`, so a person votes once per item. */
+export interface Vote {
+  id: string;
+  node: string;
+  by: string;
+  name: string;
+  color: number;
+}
+
 export interface Doc {
   nodes: Record<string, CNode>;
   links: Record<string, Link>;
   strokes: Record<string, Stroke>;
+  comments: Record<string, Comment>;
+  votes: Record<string, Vote>;
 }
 
 export type Tool =

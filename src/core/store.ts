@@ -3,6 +3,7 @@ import type { Doc, Theme, Tool } from './types';
 import { emptyDoc } from './doc';
 
 export type View = 'map' | 'board' | 'timeline';
+export type Discuss = 'comments' | 'votes';
 
 export interface UI {
   view: View;
@@ -19,6 +20,9 @@ export interface UI {
   palette: boolean;
   help: boolean;
   timeline: boolean;
+  /** The side panel for comments or vote results, if open. */
+  discuss: Discuss | null;
+  templates: boolean;
   toast: { id: number; msg: string } | null;
 }
 
@@ -64,6 +68,8 @@ class Store {
     palette: false,
     help: false,
     timeline: false,
+    discuss: null,
+    templates: false,
     toast: null,
   };
   undoHook: UndoHook | null = null;

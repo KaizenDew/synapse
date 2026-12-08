@@ -1,6 +1,7 @@
 import type { CNode, Doc, Stroke } from './types';
 import { docBounds, emptyDoc, kids, layoutTree, sized, uid, withNode } from './doc';
 import { addDays, setTask, today } from './tasks';
+import { addComment, toggleVote } from './social';
 import type { Task } from './types';
 
 export interface ONode {
@@ -96,7 +97,7 @@ export function demoFrames(): Doc[] {
   let nodes: Record<string, CNode> = {};
   for (const id of order) {
     nodes = { ...nodes, [id]: full.nodes[id] };
-    frames.push(layoutTree({ nodes, links: {}, strokes: {} }, rid));
+    frames.push(layoutTree({ ...emptyDoc(), nodes }, rid));
   }
   let d = frames[frames.length - 1];
   const b = docBounds(d)!;
@@ -173,5 +174,34 @@ export function demoFrames(): Doc[] {
   for (const n of Object.values(td.nodes)) if (plan[n.text]) td = setTask(td, n.id, plan[n.text]);
   void pid;
   push(td);
+
+  // a little conversation, so comments and votes show up on first look
+  const byText = (t: string) => Object.values(td.nodes).find((n) => n.text === t)?.id;
+  const ada = { id: 'demoada', name: 'Ada', color: 2 },
+    kai = { id: 'demokai', name: 'Kai', color: 4 },
+    noor = { id: 'demonoor', name: 'Noor', color: 3 };
+  const now = Date.now();
+  let sd = td;
+  const say = (node: string | undefined, who: typeof ada, text: string, minsAgo: number) => {
+    if (!node) return;
+    sd = addComment(sd, node, text, who);
+    const id = Object.keys(sd.comments).find((k) => !td.comments[k] && sd.comments[k].text === text)!;
+    sd = { ...sd, comments: { ...sd.comments, [id]: { ...sd.comments[id], at: now - minsAgo * 60_000 } } };
+  };
+  const polish = byText('Polish the details');
+  say(polish, kai, 'Can we fit the empty states in here too?', 95);
+  say(polish, noor, 'Yes, and the keyboard hints. I can pair on it Thursday.', 40);
+  say(byText('Live rooms'), ada, 'Tested with 6 people, cursors feel great 🎉', 180);
+  for (const [t, who] of [
+    ['Live rooms', ada],
+    ['Live rooms', noor],
+    ['Live rooms', kai],
+    ['Polish the details', kai],
+    ['Canvas engine', noor],
+  ] as const) {
+    const id = byText(t);
+    if (id) sd = toggleVote(sd, id, who);
+  }
+  push(sd);
   return frames;
 }

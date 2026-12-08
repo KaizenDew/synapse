@@ -48,6 +48,12 @@ const P: Record<string, string> = {
   board: 'M5 4.5h3.5v15H5z M10.25 4.5h3.5v10h-3.5z M15.5 4.5H19v7h-3.5z',
   timeline: 'M4 6h9 M8 12h11 M6 18h7 M4 3.5v17',
   arrowUpRight: 'M7 17L17 7 M9 7h8v8',
+  chat: 'M5.5 5h13A1.5 1.5 0 0120 6.5v8.5a1.5 1.5 0 01-1.5 1.5H10l-4.5 3.5V16.5h0A1.5 1.5 0 014 15V6.5A1.5 1.5 0 015.5 5z M8.5 9.5h7 M8.5 12.5h4.5',
+  vote: 'M12 4.5l6.5 7.5H15v7.5H9V12H5.5z',
+  template: 'M4.5 4.5h6.5v6.5H4.5z M13 4.5h6.5v6.5H13z M4.5 13h6.5v6.5H4.5z M16.25 13v6.5 M13 16.25h6.5',
+  send: 'M4.5 12L20 4.5 16 19.5l-4.5-6z M11.5 13.5L20 4.5',
+  edit: 'M4.5 19.5l1-4.2L15.8 5a2 2 0 012.8 0l.4.4a2 2 0 010 2.8L8.7 18.5z M13.8 7l3.2 3.2',
+  reopen: 'M4 12a8 8 0 108-8 M4 4v5h5',
 };
 
 export function Icon({ name, size = 18, stroke = 1.75 }: { name: string; size?: number; stroke?: number }) {

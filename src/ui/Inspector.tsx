@@ -8,6 +8,7 @@ import { ix } from '../canvas/interaction';
 import * as A from '../actions';
 import { Icon } from './Icon';
 import { TaskControls } from './TaskUI';
+import { SocialChips } from './Discuss';
 
 /** A contextual bar that floats above the selection and follows it every frame. */
 export function Inspector() {
@@ -112,6 +113,12 @@ export function Inspector() {
         <>
           <span className="sep" />
           <TaskControls n={one} />
+          <span className="sep" />
+        </>
+      )}
+      {one && one.kind !== 'text' && (
+        <>
+          <SocialChips id={one.id} compact />
           <span className="sep" />
         </>
       )}

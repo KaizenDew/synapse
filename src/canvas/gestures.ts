@@ -173,6 +173,16 @@ export class Gestures {
       ix.busy = false;
       return;
     }
+    if (h.t === 'vote') {
+      A.toggleVote(h.id);
+      ix.busy = false;
+      return;
+    }
+    if (h.t === 'comment') {
+      A.openThread(h.id);
+      ix.busy = false;
+      return;
+    }
     if (h.t === 'badge') {
       A.toggleCollapse(h.id);
       ix.busy = false;
@@ -458,14 +468,14 @@ export class Gestures {
       return this.cursor(CURSORS[tool] ?? 'default');
     }
     const h = hitTest(w.x, w.y, camera.z);
-    ix.hover = h && (h.t === 'node' || h.t === 'badge' || h.t === 'check') ? h.id : null;
+    ix.hover = h && (h.t === 'node' || h.t === 'badge' || h.t === 'check' || h.t === 'vote' || h.t === 'comment') ? h.id : null;
     ix.hoverHandle = h && (h.t === 'plus' || h.t === 'badge' || h.t === 'resize') ? h.t : null;
     this.cursor(
       !h
         ? 'default'
         : h.t === 'plus'
           ? 'crosshair'
-          : h.t === 'badge' || h.t === 'check'
+          : h.t === 'badge' || h.t === 'check' || h.t === 'vote' || h.t === 'comment'
             ? 'pointer'
             : h.t === 'resize'
               ? h.c % 2 === 0

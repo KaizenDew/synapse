@@ -9,6 +9,7 @@ import * as A from '../actions';
 import { restoreBackup } from '../persist';
 import { Icon } from './Icon';
 import { RoomBar, useBoardWhere } from './Room';
+import { threads } from '../core/social';
 
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[][] = [
   [
@@ -101,6 +102,12 @@ export function TopBar() {
   const count = useStore((s) => Object.keys(s.doc.nodes).length);
   const theme = useStore((s) => s.ui.theme);
   const timeline = useStore((s) => s.ui.timeline);
+  const discuss = useStore((s) => s.ui.discuss);
+  const openThreads = useStore((s) => {
+    let n = 0;
+    for (const t of threads(s.doc).values()) if (!t.resolved) n++;
+    return n;
+  });
   const where = useBoardWhere();
   const [menu, setMenu] = useState(false);
 
@@ -144,6 +151,10 @@ export function TopBar() {
         <button className={'icon-btn panel' + (timeline ? ' on' : '')} data-tip="Time machine" onClick={() => store.setUI({ timeline: !store.ui.timeline })} aria-label="Time machine">
           <Icon name="history" />
         </button>
+        <button className={'icon-btn panel talk-btn' + (discuss ? ' on' : '')} data-tip="Comments & votes · Alt C" onClick={() => A.toggleDiscuss('comments')} aria-label="Comments and votes">
+          <Icon name="chat" />
+          {openThreads > 0 && <em className="dot-count">{openThreads}</em>}
+        </button>
         <button className="icon-btn panel" data-tip={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={A.toggleTheme} aria-label="Toggle theme">
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
@@ -162,6 +173,7 @@ export function TopBar() {
               {item('file', 'Export JSON', A.exportJSON)}
               {item('upload', 'Import JSON…', A.importJSON)}
               <hr />
+              {item('template', 'Templates…', () => store.setUI({ templates: true }))}
               {item('sparkle', 'Load demo board', A.loadDemo)}
               {item('history', 'Restore previous board', restoreBackup)}
               {item('trash', 'New empty board', A.newBoard)}

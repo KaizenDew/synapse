@@ -181,6 +181,16 @@ const HELP: [string, [string, string][]][] = [
       ['P  E  L', 'Pen · Eraser · Laser'],
     ],
   ],
+  [
+    'Plan & decide',
+    [
+      ['Ctrl Enter', 'Make a task / next status'],
+      ['Alt 1  2  3', 'Map · Board · Timeline'],
+      ['Alt C', 'Comment on the selection'],
+      ['Alt V', 'Vote for the selection'],
+      ['Ctrl K → Templates', 'Retro, sprint plan, SWOT…'],
+    ],
+  ],
 ];
 
 export function Help() {
